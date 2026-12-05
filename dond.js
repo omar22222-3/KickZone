@@ -57,6 +57,8 @@ var CSS=''
 +'.dntm .dnt{font:800 15px inherit;color:#fff}'
 +'.dntm span{font:800 12px inherit;color:#ffe58a}'
 +'.dnpl.sel{border-color:#f7c948;background:#f7c94822}'
++'.dnpl.sh{border-color:#7ee0a0;background:#0f2a1e66}'
++'.dnpl.sh i{color:#9effc0}'
 +'.dnbox.mystery{border-color:#b07cff;background:linear-gradient(160deg,#3a2a6b,#140b2e 70%);color:#e6d6ff}'
 +'.dnbox.mystery b{color:#e6d6ff}'
 +'.dnmystery{border-radius:18px;border:2px solid #b07cff;background:linear-gradient(160deg,#3a2a6b,#140b2e 70%);padding:22px 14px;text-align:center;color:#e6d6ff;width:100%}'
@@ -128,9 +130,20 @@ function dondMenu(){
  app.querySelectorAll('[data-m]').forEach(function(b){b.onclick=function(){dondStart(+b.dataset.m)}});
 }
 
+function cardRounds(mode){
+ var n=FORMS[mode].slots.length,cap={5:1,7:2,11:3}[mode]||1,out=[];
+ for(var j=0;j<cap;j++){var r=Math.round((j+1)*n/(cap+1));if(r<1)r=1;if(r>n)r=n;if(out.indexOf(r)<0)out.push(r)}
+ return out;
+}
+function recalc(){
+ var r=DN.result,opp=DN.pending&&DN.pending.opp;if(!r||!opp)return;
+ r.rating=Math.round(DN.lineup.reduce(function(a,c){return a+c.ov},0)/Math.max(1,DN.lineup.length))+(DN.coach?DN.coach.b:0);
+ opp.rating=Math.round(opp.team.reduce(function(a,c){return a+c.ov},0)/Math.max(1,opp.team.length));
+}
 function dondStart(mode){
  DN.mode=mode;DN.queue=FORMS[mode].slots.concat(['مدرب']);
  DN.i=0;DN.lineup=[];DN.coach=null;DN.used={};DN.cards=[];DN.oppCards=[];DN.use={};DN.card=null;
+ DN.cardRounds=cardRounds(mode);DN.shields=[];DN.oppShields=[];DN.log=[];DN.oppReady=false;
  dondRound();
 }
 
@@ -140,7 +153,7 @@ function dondRound(){
  var pos=DN.queue[DN.i];
  DN.boxes=pos==='مدرب'?coachPool().slice(0,4):draw(pos,4);
  if(!DN.boxes.length)DN.boxes=pos==='مدرب'?COACH.slice(0,4):draw(pos,4);
- DN.card=((DN.i+1)%2===0&&pos!=='مدرب')?{i:Math.floor(Math.random()*4),type:(Math.random()<0.5?'protect':'steal')}:null;
+ DN.card=((DN.cardRounds||[]).indexOf(DN.i+1)>=0&&pos!=='مدرب')?{i:Math.floor(Math.random()*4),type:(Math.random()<0.5?'protect':'steal')}:null;
  dondRender();
 }
 
@@ -315,7 +328,8 @@ function cardName(t){return t==='protect'?'كارت حماية':'كارت سرق
 function plRow(c,side,idx,sel){
  if(!c)return '';
  var pos=c.p||'';
- return '<button class="dnpl'+(pos==='حارس'?' gk':'')+(sel?' sel':'')+'" data-side="'+side+'" data-t="'+idx+'"><span class="pp">'+esc(pos)+'</span><b>'+esc(c.n)+'</b><i>'+c.ov+'</i></button>';
+ var sh=(side==='me'?(DN.shields||[]):(DN.oppShields||[])).indexOf(c)>=0;
+ return '<button class="dnpl'+(pos==='حارس'?' gk':'')+(sel?' sel':'')+(sh?' sh':'')+'" data-side="'+side+'" data-t="'+idx+'"><span class="pp">'+esc(pos)+'</span><b>'+esc(c.n)+'</b><i>'+(sh?'محمي · ':'')+c.ov+'</i></button>';
 }
 function teamBlock(title,team,rating,side){
  return '<div class="sec card"><div class="dntm"><b class="dnt">'+title+'</b><span>تقييم '+rating+'</span></div>'
@@ -325,56 +339,76 @@ function dondMatch(){
  var r=DN.result;if(!r)return dondMenu();
  var opp=(DN.pending&&DN.pending.opp)||opponentTeam(r.rating);
  DN.pending={opp:opp};
- if(!DN.use)DN.use={};
+ if(!DN.use)DN.use={};if(!DN.log)DN.log=[];if(!DN.shields)DN.shields=[];if(!DN.oppShields)DN.oppShields=[];
+ if(!DN.oppReady){
+  DN.oppReady=true;
+  (DN.oppCards||[]).forEach(function(t){
+   if(t!=='protect')return;
+   var tgt=null;(opp.team||[]).forEach(function(c){if(c&&!c.b&&DN.oppShields.indexOf(c)<0&&(!tgt||c.ov>tgt.ov))tgt=c});
+   if(tgt){DN.oppShields.push(tgt);DN.log.push('الكمبيوتر حمى '+tgt.n+'.')}
+  });
+ }
+ recalc();
  var h='<h2 style="margin:6px 0 2px">قبل الماتش</h2>'
   +'<div class="dnvs"><div class="t"><b>فريقك</b><i>تقييم '+r.rating+'</i></div><div class="sc">VS</div><div class="t"><b>فريق الكمبيوتر</b><i>تقييم '+opp.rating+'</i></div></div>';
  h+='<div class="sec card"><div class="dntm"><b class="dnt">الكروت</b><span>'+(DN.cards.length?'معاك '+DN.cards.length:'مفيش كروت')+'</span></div>';
  if(DN.cards.length){
-  h+='<div class="dnline">'+DN.cards.map(function(t){return '<button class="dnchip cardbtn'+(DN.use.type===t?' on':'')+'" data-card="'+t+'">'+cardName(t)+'</button>'}).join('')+'</div>';
-  if(DN.use.type==='protect')h+='<p class="small" style="margin:6px 0 0">اختار لاعب من فريقك تحميه من سرقة الكمبيوتر.</p>';
-  else if(DN.use.type==='steal')h+='<p class="small" style="margin:6px 0 0">اختار لاعب من فريق الكمبيوتر تسرقه، ولاعبك في نفس المركز هيروح له.</p>';
-  else h+='<p class="small" style="margin:6px 0 0">اختار كارت تستخدمه في الماتش ده، كارت واحد بس.</p>';
- }else h+='<p class="small" style="margin:0">مفيش كروت معاك. الكارت بييجي في بوكس الكارت كل جولتين.</p>';
- if(DN.oppCards.length)h+='<p class="small" style="margin:6px 0 0;color:#ffd6d6">الكمبيوتر معاه: '+DN.oppCards.map(cardName).join(' · ')+'</p>';
+  h+='<div class="dnline">'+DN.cards.map(function(t,ix){return '<button class="dnchip cardbtn'+(DN.use.type===t?' on':'')+'" data-card="'+t+'" data-ix="'+ix+'">'+cardName(t)+'</button>'}).join('')+'</div>';
+  if(DN.use.type==='protect')h+='<p class="small" style="margin:6px 0 0">دوس على لاعب من فريقك تحميه من سرقة الكمبيوتر.</p>';
+  else if(DN.use.type==='steal')h+='<p class="small" style="margin:6px 0 0">دوس على لاعب من فريق الكمبيوتر تسرقه، ولاعبك في نفس المركز هيروح له.</p>';
+  else h+='<p class="small" style="margin:6px 0 0">معاك '+DN.cards.length+' كارت. استخدمهم كلهم قبل الماتش.</p>';
+ }else h+='<p class="small" style="margin:0">مفيش كروت معاك. الكارت بييجي في بوكس الكارت في الجولات المعلّمة.</p>';
+ var oppLeft=(DN.oppCards||[]).filter(function(t){return t==='steal'}).length;
+ if(oppLeft)h+='<p class="small" style="margin:6px 0 0;color:#ffd6d6">الكمبيوتر لسه معاه '+oppLeft+' كارت سرقة.</p>';
+ if(DN.log.length)h+='<div class="dncardlog">'+DN.log.map(function(t){return '<div class="dnlogline">'+esc(t)+'</div>'}).join('')+'</div>';
  h+='</div>';
  h+=teamBlock('فريقك',DN.lineup,r.rating,'me')+teamBlock('فريق الكمبيوتر',opp.team,opp.rating,'opp');
  h+='<button class="btn gold" id="dnkick" style="width:100%;margin:6px 0 6px">يلا نبدأ الماتش</button>';
  shell(h);
- app.querySelectorAll('[data-card]').forEach(function(b){b.onclick=function(){var t=b.getAttribute('data-card');DN.use=(DN.use.type===t)?{}:{type:t,side:null,t:null};dondMatch()}});
+ app.querySelectorAll('[data-card]').forEach(function(b){b.onclick=function(){
+  var t=b.getAttribute('data-card');
+  DN.use=(DN.use.type===t)?{}:{type:t};
+  dondMatch();
+ }});
  app.querySelectorAll('[data-side]').forEach(function(b){b.onclick=function(){
   if(!DN.use.type)return;
-  var side=b.getAttribute('data-side'),t=parseInt(b.getAttribute('data-t'),10);
-  if(DN.use.type==='protect'&&side!=='me')return dondToast('اختار لاعب من فريقك');
-  if(DN.use.type==='steal'&&side!=='opp')return dondToast('اختار لاعب من فريق الكمبيوتر');
-  DN.use.side=side;DN.use.t=t;dondMatch();
+  var side=b.getAttribute('data-side'),ix=parseInt(b.getAttribute('data-t'),10);
+  var type=DN.use.type;
+  if(type==='protect'){
+   if(side!=='me')return dondToast('اختار لاعب من فريقك');
+   var pl=DN.lineup[ix];if(!pl)return;
+   if(DN.shields.indexOf(pl)>=0)return dondToast('اللاعب ده محمي خلاص');
+   DN.shields.push(pl);DN.cards.splice(DN.cards.indexOf('protect'),1);
+   DN.log.push('حاميت '+pl.n+'.');
+  }else{
+   if(side!=='opp')return dondToast('اختار لاعب من فريق الكمبيوتر');
+   var tg=opp.team[ix];if(!tg)return;
+   DN.cards.splice(DN.cards.indexOf('steal'),1);
+   if(DN.oppShields.indexOf(tg)>=0){DN.log.push('محاولة السرقة فشلت، '+tg.n+' كان محمي.')}
+   else{
+    var mine=weakestOf(DN.lineup,tg.p);
+    if(mine){DN.lineup[DN.lineup.indexOf(mine)]=tg;opp.team[opp.team.indexOf(tg)]=mine;DN.log.push('سرقت '+tg.n+'، و'+mine.n+' راح للكمبيوتر.')}
+    else DN.log.push('مفيش لاعب في نفس المركز تعمل به التبديل.')
+   }
+  }
+  DN.use={};dondMatch();
  }});
  document.getElementById('dnkick').onclick=dondKickoff;
 }
 function resolveCards(){
- var r=DN.result,opp=DN.pending.opp,log=[],use=DN.use||{};
- var oppType=DN.oppCards.length?DN.oppCards[DN.oppCards.length-1]:null;
- var shieldOpp=oppType==='protect'?strongestOf(opp.team):null;
- var shieldMe=null;
- if(use.type==='protect'&&use.side==='me'&&DN.lineup[use.t]){shieldMe=DN.lineup[use.t];log.push('حاميت '+shieldMe.n+'.')}
- if(use.type==='steal'&&use.side==='opp'&&opp.team[use.t]){
-  var tg=opp.team[use.t];
-  if(tg===shieldOpp)log.push('محاولة السرقة فشلت، '+tg.n+' كان محمي.');
-  else{var mine=weakestOf(DN.lineup,tg.p);
-   if(mine){DN.lineup[DN.lineup.indexOf(mine)]=tg;opp.team[opp.team.indexOf(tg)]=mine;log.push('سرقت '+tg.n+'، و'+mine.n+' راح للكمبيوتر.')}
-   else log.push('مفيش لاعب في نفس المركز تعمل به التبديل.')}
- }
- if(oppType==='steal'){
-  var tgt=strongestUnprotected(DN.lineup,shieldMe);
-  if(!tgt)log.push('الكمبيوتر حاول يسرق بس كل لعيبتك محميين.');
-  else{var theirs=weakestOf(opp.team,tgt.p);
-   if(theirs){DN.lineup[DN.lineup.indexOf(tgt)]=theirs;opp.team[opp.team.indexOf(tgt)]=theirs;log.push('الكمبيوتر سرق '+tgt.n+'، وخد مكانه '+theirs.n+'.')}
-   else log.push('الكمبيوتر حاول يسرق '+tgt.n+' بس مفيش بديل عنده.')}
- }else if(oppType==='protect'&&shieldOpp)log.push('الكمبيوتر حامي '+shieldOpp.n+'.');
+ var opp=DN.pending.opp,log=[],out=(DN.log||[]).slice();
+ DN.log=[];
+ (DN.oppCards||[]).forEach(function(t){
+  if(t!=='steal')return;
+  var tgt=null;(DN.lineup||[]).forEach(function(c){if(c&&!c.b&&DN.shields.indexOf(c)<0&&(!tgt||c.ov>tgt.ov))tgt=c});
+  if(!tgt){log.push('الكمبيوتر حاول يسرق بس كل لعيبتك محميين.');return}
+  var theirs=weakestOf(opp.team,tgt.p);
+  if(theirs){DN.lineup[DN.lineup.indexOf(tgt)]=theirs;opp.team[opp.team.indexOf(tgt)]=theirs;log.push('الكمبيوتر سرق '+tgt.n+'، وخد مكانه '+theirs.n+'.')}
+  else log.push('الكمبيوتر حاول يسرق '+tgt.n+' بس مفيش بديل عنده.');
+ });
  DN.cards=[];DN.oppCards=[];DN.use={};
- var sum=DN.lineup.reduce(function(a,c){return a+c.ov},0);
- r.rating=Math.round(sum/Math.max(1,DN.lineup.length))+(DN.coach?DN.coach.b:0);
- opp.rating=Math.round(opp.team.reduce(function(a,c){return a+c.ov},0)/Math.max(1,opp.team.length));
- return log;
+ recalc();
+ return out.concat(log);
 }
 function dondKickoff(){
  var r=DN.result;if(!r)return dondMenu();
