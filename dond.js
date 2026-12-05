@@ -36,7 +36,17 @@ var CSS=''
 +'.dnline2 .dnchip.full{grid-column:1/-1}'
 +'.dnrate{display:flex;align-items:center;justify-content:center;gap:10px;margin:10px 0 2px}'
 +'.dnrate b{font-size:44px;line-height:1;background:linear-gradient(180deg,#fff,#f7c948 70%,#b8860b);-webkit-background-clip:text;background-clip:text;color:transparent}'
-+'.dnrate span{font:800 12px inherit;color:#b9c7ee}';
++'.dnrate span{font:800 12px inherit;color:#b9c7ee}'
++'.dnvs{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;margin:10px 0}'
++'.dnvs .t{background:#0b1a3d99;border:1.5px solid #ffffff2e;border-radius:14px;padding:8px 6px;text-align:center;color:#fff}'
++'.dnvs .t b{display:block;font-size:13px;line-height:1.3}'
++'.dnvs .t i{font-style:normal;font-size:11px;color:#9fb0d8}'
++'.dnvs .sc{font:900 26px inherit;color:#ffe58a;white-space:nowrap}'
++'.dnmom{background:#0b1a3d55;border:1px solid #ffffff22;border-radius:12px;padding:8px 10px;margin:6px 0;font:700 12.5px inherit;color:#dbe6ff;animation:dnrise .3s ease-out both}'
++'.dnmom.goal{border-color:#7ee0a0;color:#c8ffd8;background:#0f2a1e88}'
++'.dnmom.against{border-color:#ff9f9f;color:#ffd6d6;background:#2a121888}'
++'.dnmom b{color:#ffe58a}'
++'.dnwait{font:700 12.5px inherit;color:#9fb0d8;text-align:center;padding:14px 0}';
 var st=document.createElement('style');st.textContent=CSS;document.head.appendChild(st);
 
 try{if(typeof ART!=='undefined'&&!ART.box)ART.box='<svg viewBox="0 0 64 64"><rect x="8" y="27" width="48" height="29" rx="4" fill="#1e5bd6" stroke="#f7c948" stroke-width="3"/><rect x="5" y="18" width="54" height="11" rx="3" fill="#2b62d9" stroke="#f7c948" stroke-width="3"/><path d="M32 18v38" stroke="#f7c948" stroke-width="3"/><path d="M32 19c-3-10-17-8-17 0" fill="none" stroke="#ffe58a" stroke-width="3" stroke-linecap="round"/><path d="M32 19c3-10 17-8 17 0" fill="none" stroke="#ffe58a" stroke-width="3" stroke-linecap="round"/></svg>'}catch(e){}
@@ -209,6 +219,77 @@ function dondToast(t){
  d.textContent=t;document.body.appendChild(d);setTimeout(function(){d.remove()},1600);
 }
 
+function opponentTeam(myRating){
+ var pool=shuffle(DECK.filter(function(c){return c.ov>=Math.max(70,myRating-12)&&c.ov<=Math.min(97,myRating+8)}));
+ if(pool.length<11)pool=shuffle(DECK.slice());
+ var team=pool.slice(0,11);
+ var avg=Math.round(team.reduce(function(a,c){return a+c.ov},0)/team.length);
+ return {team:team,rating:avg};
+}
+function simMatch(myRating,oppRating){
+ var mins=[8,21,34,49,63,77,88],mom=[],my=0,op=0;
+ for(var i=0;i<mins.length;i++){
+  var diff=myRating-oppRating;
+  var mine=Math.random()<(0.5+diff*0.022);
+  var pg=(mine?0.36+diff*0.008:0.36-diff*0.008);
+  pg=Math.max(0.10,Math.min(0.62,pg));
+  var goal=Math.random()<pg;
+  if(goal){mine?my++:op++}
+  mom.push({min:mins[i],mine:mine,goal:goal});
+ }
+ return {mom:mom,my:my,op:op};
+}
+function dondMatch(){
+ var r=DN.result;if(!r)return dondMenu();
+ var opp=opponentTeam(r.rating);
+ var sim=simMatch(r.rating,opp.rating);
+ DN.match={opp:opp,sim:sim,shown:0};
+ var h='<h2 style="margin:6px 0 2px">الماتش</h2>'
+  +'<div class="dnvs"><div class="t"><b>فريقك</b><i>تقييم '+r.rating+'</i></div><div class="sc" id="dnscore">0 - 0</div><div class="t"><b>فريق الكمبيوتر</b><i>تقييم '+opp.rating+'</i></div></div>'
+  +'<div class="sec card" style="min-height:150px"><div id="dnmoments"><div class="dnwait">صافرة البداية…</div></div></div>'
+  +'<div id="dnmatchout"></div>';
+ shell(h);
+ DN.matchToken=(DN.matchToken||0)+1;
+ var tok=DN.matchToken;
+ var box=document.getElementById('dnmoments');
+ box.innerHTML='';
+ var i=0;
+ function step(){
+  if(DN.matchToken!==tok)return;
+  if(i>=sim.mom.length){finishMatch();return}
+  var m=sim.mom[i];
+  var side=m.mine?'ليك':'عليك';
+  var txt;
+  if(m.goal)txt='<b>جول '+side+'!</b> دقيقة '+m.min;
+  else txt=(m.mine?'فرصة ضايعة ليك':'هجمة اتصدّت')+' · دقيقة '+m.min;
+  var cls=m.goal?(m.mine?'dnmom goal':'dnmom against'):'dnmom';
+  box.insertAdjacentHTML('beforeend','<div class="'+cls+'">'+txt+'</div>');
+  var sc=document.getElementById('dnscore');
+  if(sc)sc.textContent=sim.my+' - '+sim.op;
+  i++;
+  setTimeout(step,700);
+ }
+ function finishMatch(){
+  if(DN.matchToken!==tok)return;
+  var win=sim.my>sim.op,draw=sim.my===sim.op;
+  var pts=(win?14:draw?8:4)+Math.max(0,Math.min(5,Math.round((r.rating-(FORMS[DN.mode].target))/2)));
+  try{addScore(pts)}catch(e){}
+  try{confetti(win)}catch(e){}
+  var out=document.getElementById('dnmatchout');
+  if(!out)return;
+  out.innerHTML='<div class="dnrate"><b>'+sim.my+' - '+sim.op+'</b><span>'+(win?'فوز':draw?'تعادل':'خسارة')+'<br>النتيجة النهائية</span></div>'
+   +'<p class="c" style="margin:0 0 4px">'+(win?'كسبت الماتش. فريقك كان أقوى في اللحظات الكبيرة.':draw?'تعادل مثير، الفرص كانت متقاربة.':'خسرت بس الفريق كان قريب. غيّر اختياراتك وجرب تاني.')+'</p>'
+   +'<div class="sec card"><div class="small" style="margin:0">نقطتك: <b>'+pts+'</b> '+(win?'(فوز ١٤)':draw?'(تعادل ٨)':'(خسارة ٤)')+' + بونص التقييم</div></div>'
+   +'<button class="btn gold" id="dnagain" style="width:100%">العب تاني</button>'
+   +'<button class="btn s" id="dnmodes" style="width:100%">غيّر حجم الملعب</button>'
+   +'<button class="btn s" id="dnhome" style="width:100%">القايمة الرئيسية</button>';
+  document.getElementById('dnagain').onclick=function(){dondStart(DN.mode)};
+  document.getElementById('dnmodes').onclick=dondMenu;
+  document.getElementById('dnhome').onclick=home;
+ }
+ setTimeout(step,600);
+}
+
 function dondResult(){
  var players=DN.lineup,f=FORMS[DN.mode];
  var sum=players.reduce(function(a,c){return a+c.ov},0);
@@ -226,11 +307,14 @@ function dondResult(){
   +players.map(function(c){return '<span class="dnchip">'+esc(c.n)+' · '+esc(c.p)+' '+c.ov+'</span>'}).join('')
   +(DN.coach?'<span class="dnchip on full">'+esc(DN.coach.n)+' · مدرب +'+DN.coach.b+'</span>':'')
   +'</div><div class="small">مجموع اللاعبين '+sum+' · المتوسط '+avg+(bonus?' · بونص المدرب +'+bonus:'')+'</div></div>'
-  +'<div class="sec card"><div class="small" style="margin:0">نقطتك في الجولة: <b>'+pts+'</b></div></div>'
-  +'<button class="btn gold" id="dnagain" style="width:100%">العب تاني</button>'
+  +'<button class="btn gold" id="dnmatch" style="width:100%">العب الماتش</button>'
+  +'<div class="small" style="text-align:center;margin:8px 0 0;color:#9fb0d8">فريق الكمبيوتر هيلعب ضدك بنفس التقييم تقريباً</div>'
+  +'<button class="btn s" id="dnagain" style="width:100%">غيّر فريقك</button>'
   +'<button class="btn s" id="dnmodes" style="width:100%">غيّر حجم الملعب</button>'
   +'<button class="btn s" id="dnhome" style="width:100%">القايمة الرئيسية</button>';
+ DN.result={rating:rating,avg:avg,bonus:bonus,sum:sum,pts:pts,ok:ok};
  shell(h);
+ document.getElementById('dnmatch').onclick=dondMatch;
  document.getElementById('dnagain').onclick=function(){dondStart(DN.mode)};
  document.getElementById('dnmodes').onclick=dondMenu;
  document.getElementById('dnhome').onclick=home;
