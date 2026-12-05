@@ -220,29 +220,60 @@ function dondToast(t){
 }
 
 function opponentTeam(myRating){
- var pool=shuffle(DECK.filter(function(c){return c.ov>=Math.max(70,myRating-12)&&c.ov<=Math.min(97,myRating+8)}));
- if(pool.length<11)pool=shuffle(DECK.slice());
- var team=pool.slice(0,11);
+ var lo=Math.max(68,myRating-10),hi=Math.min(97,myRating+8);
+ function fromPos(pos,n){
+  var a=shuffle(DECK.filter(function(c){return c.p===pos&&c.ov>=lo&&c.ov<=hi}));
+  if(a.length<n)a=a.concat(shuffle(DECK.filter(function(c){return c.p===pos})));
+  return a.slice(0,n);
+ }
+ var team=fromPos('حارس',1).concat(fromPos('مدافع',4),fromPos('وسط',3),fromPos('جناح',2),fromPos('مهاجم',1));
  var avg=Math.round(team.reduce(function(a,c){return a+c.ov},0)/team.length);
  return {team:team,rating:avg};
 }
-function simMatch(myRating,oppRating){
+function pickWeighted(team){
+ var W={'مهاجم':6,'جناح':4,'وسط':3,'مدافع':1.5,'حارس':0};
+ var pool=(team||[]).filter(function(c){return c&&!c.b&&c.p!=='حارس'});
+ if(!pool.length)pool=(team||[]).filter(function(c){return c&&!c.b});
+ if(!pool.length)return null;
+ var tot=0,arr=pool.map(function(c){var w=W[c.p]||1;tot+=w;return {c:c,w:w}});
+ var r=Math.random()*tot;
+ for(var i=0;i<arr.length;i++){r-=arr[i].w;if(r<=0)return arr[i].c}
+ return pool[pool.length-1];
+}
+function keeperOf(team){
+ var pool=(team||[]).filter(function(c){return c&&!c.b});
+ var g=pool.filter(function(c){return c.p==='حارس'})[0];
+ return g||pool[0]||null;
+}
+function simMatch(myTeam,myRating,oppTeam,oppRating){
  var mins=[8,21,34,49,63,77,88],mom=[],my=0,op=0;
+ var myGK=keeperOf(myTeam),opGK=keeperOf(oppTeam);
  for(var i=0;i<mins.length;i++){
   var diff=myRating-oppRating;
   var mine=Math.random()<(0.5+diff*0.022);
   var pg=(mine?0.36+diff*0.008:0.36-diff*0.008);
   pg=Math.max(0.10,Math.min(0.62,pg));
   var goal=Math.random()<pg;
-  if(goal){mine?my++:op++}
-  mom.push({min:mins[i],mine:mine,goal:goal});
+  var att=pickWeighted(mine?myTeam:oppTeam);
+  var gk=mine?opGK:myGK;
+  var attName=att?att.n:'';
+  var gkName=gk?gk.n:'';
+  var txt;
+  if(goal){
+   my+=mine?1:0;op+=mine?0:1;
+   txt='<b>جول '+(mine?'لك':'عليك')+'!</b> '+attName+(mine?' يسجل في مرمى '+gkName:' يسجل في مرمى '+gkName);
+  }else{
+   var saved=Math.random()<0.5;
+   txt=saved?(attName+' يسددها و'+gkName+' ينقذها'):(attName+' تسديدة بره');
+  }
+  mom.push({min:mins[i],mine:mine,goal:goal,txt:txt});
  }
  return {mom:mom,my:my,op:op};
 }
 function dondMatch(){
  var r=DN.result;if(!r)return dondMenu();
  var opp=opponentTeam(r.rating);
- var sim=simMatch(r.rating,opp.rating);
+ var sim=simMatch(DN.lineup,r.rating,opp.team,opp.rating);
  DN.match={opp:opp,sim:sim,shown:0};
  var h='<h2 style="margin:6px 0 2px">الماتش</h2>'
   +'<div class="dnvs"><div class="t"><b>فريقك</b><i>تقييم '+r.rating+'</i></div><div class="sc" id="dnscore">0 - 0</div><div class="t"><b>فريق الكمبيوتر</b><i>تقييم '+opp.rating+'</i></div></div>'
@@ -258,12 +289,8 @@ function dondMatch(){
   if(DN.matchToken!==tok)return;
   if(i>=sim.mom.length){finishMatch();return}
   var m=sim.mom[i];
-  var side=m.mine?'ليك':'عليك';
-  var txt;
-  if(m.goal)txt='<b>جول '+side+'!</b> دقيقة '+m.min;
-  else txt=(m.mine?'فرصة ضايعة ليك':'هجمة اتصدّت')+' · دقيقة '+m.min;
   var cls=m.goal?(m.mine?'dnmom goal':'dnmom against'):'dnmom';
-  box.insertAdjacentHTML('beforeend','<div class="'+cls+'">'+txt+'</div>');
+  box.insertAdjacentHTML('beforeend','<div class="'+cls+'"><span style="opacity:.75">د '+m.min+'</span> · '+m.txt+'</div>');
   var sc=document.getElementById('dnscore');
   if(sc)sc.textContent=sim.my+' - '+sim.op;
   i++;
