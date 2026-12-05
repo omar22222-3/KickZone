@@ -382,4 +382,20 @@ function dondResult(){
 }
 
 window.dondMenu=dondMenu;window.dondMatch=dondMatch;window.dondStart=dondStart;window.__DN=DN;
+function newGameTile(){
+ var g=document.getElementById('g6');
+ if(!g||g.getAttribute('data-newg'))return;
+ g.setAttribute('data-newg','1');
+ g.style.position='relative';g.style.border='2px solid #f7c948';
+ g.style.boxShadow='0 0 0 3px #f7c94833,0 10px 22px #f7c94822';g.style.paddingTop='14px';
+ var sp=document.createElement('span');
+ sp.textContent='لعبة جديدة';
+ sp.style.cssText='position:absolute;top:5px;left:50%;transform:translateX(-50%);background:linear-gradient(180deg,#ffe58a,#f7c948);color:#0b1a3d;font:800 10px inherit;padding:2px 9px;border-radius:999px;white-space:nowrap;box-shadow:0 3px 8px #0007';
+ g.appendChild(sp);
+ var p=g.parentNode;
+ if(p&&p.firstElementChild!==g)p.insertBefore(g,p.firstElementChild);
+}
+try{new MutationObserver(newGameTile).observe(document.documentElement,{childList:true,subtree:true})}catch(e){}
+try{document.addEventListener('DOMContentLoaded',newGameTile)}catch(e){}
+setTimeout(newGameTile,500);setTimeout(newGameTile,1500);
 })();
