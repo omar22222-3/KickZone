@@ -46,7 +46,16 @@ var CSS=''
 +'.dnmom.goal{border-color:#7ee0a0;color:#c8ffd8;background:#0f2a1e88}'
 +'.dnmom.against{border-color:#ff9f9f;color:#ffd6d6;background:#2a121888}'
 +'.dnmom b{color:#ffe58a}'
-+'.dnwait{font:700 12.5px inherit;color:#9fb0d8;text-align:center;padding:14px 0}';
++'.dnwait{font:700 12.5px inherit;color:#9fb0d8;text-align:center;padding:14px 0}'
++'.dnlist{display:flex;flex-direction:column;gap:6px;margin:6px 0 2px}'
++'.dnpl{display:flex;align-items:center;gap:8px;background:#0b1a3d99;border:1px solid #ffffff22;border-radius:12px;padding:7px 10px;color:#e8eeff;font:700 13px inherit}'
++'.dnpl .pp{font:700 10.5px inherit;color:#9fb0d8;min-width:42px}'
++'.dnpl b{flex:1;font-size:13px;line-height:1.25}'
++'.dnpl i{font-style:normal;font-weight:900;color:#ffe58a;font-size:13px}'
++'.dnpl.gk{border-color:#7ee0a066}'
++'.dntm{display:flex;align-items:center;justify-content:space-between;margin:0 0 6px}'
++'.dntm .dnt{font:800 15px inherit;color:#fff}'
++'.dntm span{font:800 12px inherit;color:#ffe58a}';
 var st=document.createElement('style');st.textContent=CSS;document.head.appendChild(st);
 
 try{if(typeof ART!=='undefined'&&!ART.box)ART.box='<svg viewBox="0 0 64 64"><rect x="8" y="27" width="48" height="29" rx="4" fill="#1e5bd6" stroke="#f7c948" stroke-width="3"/><rect x="5" y="18" width="54" height="11" rx="3" fill="#2b62d9" stroke="#f7c948" stroke-width="3"/><path d="M32 18v38" stroke="#f7c948" stroke-width="3"/><path d="M32 19c-3-10-17-8-17 0" fill="none" stroke="#ffe58a" stroke-width="3" stroke-linecap="round"/><path d="M32 19c3-10 17-8 17 0" fill="none" stroke="#ffe58a" stroke-width="3" stroke-linecap="round"/></svg>'}catch(e){}
@@ -219,15 +228,19 @@ function dondToast(t){
  d.textContent=t;document.body.appendChild(d);setTimeout(function(){d.remove()},1600);
 }
 
-function opponentTeam(myRating){
- var lo=Math.max(68,myRating-10),hi=Math.min(97,myRating+8);
- function fromPos(pos,n){
-  var a=shuffle(DECK.filter(function(c){return c.p===pos&&c.ov>=lo&&c.ov<=hi}));
-  if(a.length<n)a=a.concat(shuffle(DECK.filter(function(c){return c.p===pos})));
-  return a.slice(0,n);
+function opponentTeam(myRating,mode){
+ var slots=((FORMS[mode||DN.mode]||FORMS[5]).slots)||FORMS[5].slots;
+ var lo=Math.max(68,myRating-10),hi=Math.min(97,myRating+8),pools={};
+ function take(pos){
+  if(!pools[pos]){
+   var a=shuffle(DECK.filter(function(c){return c.p===pos&&c.ov>=lo&&c.ov<=hi}));
+   if(a.length<3)a=a.concat(shuffle(DECK.filter(function(c){return c.p===pos})));
+   pools[pos]=a;
+  }
+  return pools[pos].shift();
  }
- var team=fromPos('حارس',1).concat(fromPos('مدافع',4),fromPos('وسط',3),fromPos('جناح',2),fromPos('مهاجم',1));
- var avg=Math.round(team.reduce(function(a,c){return a+c.ov},0)/team.length);
+ var team=slots.map(take).filter(Boolean);
+ var avg=team.length?Math.round(team.reduce(function(a,c){return a+c.ov},0)/team.length):myRating;
  return {team:team,rating:avg};
 }
 function pickWeighted(team){
@@ -261,18 +274,39 @@ function simMatch(myTeam,myRating,oppTeam,oppRating){
   var txt;
   if(goal){
    my+=mine?1:0;op+=mine?0:1;
-   txt='<b>جول '+(mine?'لك':'عليك')+'!</b> '+attName+(mine?' يسجل في مرمى '+gkName:' يسجل في مرمى '+gkName);
+   txt='<b>'+attName+'</b> يسجل في مرمى '+gkName;
   }else{
    var saved=Math.random()<0.5;
-   txt=saved?(attName+' يسددها و'+gkName+' ينقذها'):(attName+' تسديدة بره');
+   txt=saved?('<b>'+attName+'</b> يسددها و<b>'+gkName+'</b> ينقذها'):('<b>'+attName+'</b> تسديدة بره');
   }
   mom.push({min:mins[i],mine:mine,goal:goal,txt:txt});
  }
  return {mom:mom,my:my,op:op};
 }
+function plRow(c){
+ if(!c)return '';
+ var pos=c.p||'';
+ return '<div class="dnpl'+(pos==='حارس'?' gk':'')+'"><span class="pp">'+esc(pos)+'</span><b>'+esc(c.n)+'</b><i>'+c.ov+'</i></div>';
+}
+function teamBlock(title,team,rating){
+ return '<div class="sec card"><div class="dntm"><b class="dnt">'+title+'</b><span>تقييم '+rating+'</span></div>'
+  +'<div class="dnlist">'+team.map(plRow).join('')+'</div></div>';
+}
 function dondMatch(){
  var r=DN.result;if(!r)return dondMenu();
  var opp=opponentTeam(r.rating);
+ DN.pending={opp:opp};
+ var h='<h2 style="margin:6px 0 2px">قبل الماتش</h2>'
+  +'<div class="dnvs"><div class="t"><b>فريقك</b><i>تقييم '+r.rating+'</i></div><div class="sc">VS</div><div class="t"><b>فريق الكمبيوتر</b><i>تقييم '+opp.rating+'</i></div></div>'
+  +teamBlock('فريقك',DN.lineup,r.rating)
+  +teamBlock('فريق الكمبيوتر',opp.team,opp.rating)
+  +'<button class="btn gold" id="dnkick" style="width:100%;margin:6px 0 6px">يلا نبدأ الماتش</button>';
+ shell(h);
+ document.getElementById('dnkick').onclick=dondKickoff;
+}
+function dondKickoff(){
+ var r=DN.result;if(!r)return dondMenu();
+ var opp=(DN.pending&&DN.pending.opp)||opponentTeam(r.rating);
  var sim=simMatch(DN.lineup,r.rating,opp.team,opp.rating);
  DN.match={opp:opp,sim:sim,shown:0};
  var h='<h2 style="margin:6px 0 2px">الماتش</h2>'
@@ -347,5 +381,5 @@ function dondResult(){
  document.getElementById('dnhome').onclick=home;
 }
 
-window.dondMenu=dondMenu;window.dondStart=dondStart;window.__DN=DN;
+window.dondMenu=dondMenu;window.dondMatch=dondMatch;window.dondStart=dondStart;window.__DN=DN;
 })();
