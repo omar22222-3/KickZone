@@ -1,9 +1,9 @@
 /* ===== KickZone · بوكسات النجوم (وضع فردي) ===== */
 (function(){
 var CSS=''
-+'.dnrow{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:12px 0}'
-+'.dnbox{position:relative;height:132px;border-radius:16px;border:2px solid #f7c948;background:linear-gradient(160deg,#22376b,#0b1a3d);color:#ffe58a;font:800 14px inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;box-shadow:0 6px 16px #0008;cursor:pointer;padding:6px}'
-+'.dnbox b{font-size:30px;line-height:1}'
++'.dnrow4{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}'
++'.dnbox{position:relative;height:118px;border-radius:16px;border:2px solid #f7c948;background:linear-gradient(160deg,#22376b,#0b1a3d);color:#ffe58a;font:800 14px inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;box-shadow:0 6px 16px #0008;cursor:pointer;padding:6px}'
++'.dnbox b{font-size:34px;line-height:1}'
 +'.dnbox small{font-size:10px;opacity:.8;font-weight:700}'
 +'.dnbox.pick{border-color:#7ee0a0;box-shadow:0 0 0 3px #7ee0a055,0 6px 16px #0008}'
 +'.dnbox.miss{opacity:.6;border-color:#ffffff3d}'
@@ -23,9 +23,9 @@ var CSS=''
 +'.dnrate b{font-size:44px;line-height:1;background:linear-gradient(180deg,#fff,#f7c948 70%,#b8860b);-webkit-background-clip:text;background-clip:text;color:transparent}'
 +'.dnrate span{font:800 12px inherit;color:#b9c7ee}'
 +'.dnbig{display:flex;justify-content:center;margin:6px 0 2px}'
-+'.dnmiss{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 0}'
++'.dnmiss{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:8px 0 0}'
 +'.dnmiss .m{background:#0b1a3d55;border:1px dashed #ffffff33;border-radius:12px;padding:6px 4px 0;overflow:hidden}'
-+'.dnmiss .m .fcard{transform:scale(.62);transform-origin:top center;margin:0 auto -68px}'
++'.dnmiss .m .fcard{transform:scale(.5);transform-origin:top center;margin:0 auto -90px}'
 +'.dnmiss .cap{font:700 10px inherit;color:#9fb0d8;text-align:center;padding:2px 0 6px}'
 +'.dnline2{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0 2px}'
 +'.dnline2 .dnchip{white-space:normal;line-height:1.35;text-align:center;font-size:11px}'
@@ -82,7 +82,7 @@ function dondMenu(){
  DN.tok++;
  var u=document.createElement('div');
  shell('<h2 style="margin:6px 0 4px">بوكسات النجوم</h2>'
- +'<p class="small" style="margin:0 0 4px">كل مركز له ٣ بوكسات، تفتح واحد وتشوف اللي جواه، وتقرر تخلّيه أو تبدّله مرة واحدة. آخر بوكس في الجولة هو المدرب، وبونصه بيتحسب على فريقك.</p>'
+ +'<p class="small" style="margin:0 0 4px">كل مركز له ٤ بوكسات، تفتح واحد وتشوف اللي جواه واللي فاتك، وتقرر تخلّيه أو تبدّله مرة واحدة. آخر بوكس في الجولة هو المدرب، وبونصه بيتحسب على فريقك.</p>'
  +'<div class="sec"><div class="sh"><h3>اختار حجم الملعب</h3></div>'
  +[5,7,11].map(function(m){var f=FORMS[m];return '<button class="tile" data-m="'+m+'" style="width:100%;margin-bottom:10px"><b style="font-size:22px">'+f.label+'</b><small>'+f.slots.length+' بوكس + بوكس المدرب</small></button>'}).join('')
  +'</div>'
@@ -100,9 +100,9 @@ function dondRound(){
  if(DN.i>=DN.queue.length)return dondResult();
  DN.phase='pick';DN.pick=-1;DN.swapped=false;DN.swapFrom=null;
  var pos=DN.queue[DN.i];
- DN.cands=pos==='مدرب'?coachPool().slice(0,3):draw(pos,3);
+ DN.cands=pos==='مدرب'?coachPool().slice(0,4):draw(pos,4);
  // if pool short, allow reuse from used
- if(DN.cands.length===0){DN.cands=pos==='مدرب'?COACH.slice(0,3):draw(pos,3);}
+ if(DN.cands.length===0){DN.cands=pos==='مدرب'?COACH.slice(0,4):draw(pos,4);}
  dondRender();
 }
 
@@ -140,19 +140,21 @@ function dondRender(){
  var sub='المركز '+(DN.i+1)+' من '+DN.queue.length+' · '+title;
  var h=head1+chips+'<div class="sec card"><div class="sh" style="margin:0 0 6px"><h3>'+sub+'</h3></div>';
  if(DN.phase==='pick'){
-  h+='<p class="small" style="margin:0 0 4px">افتح بوكس من التلاتة، وشوف مين جواه.</p>'+'<div class="dnrow">'+[0,1,2].map(boxHtml).join('')+'</div>';
+  h+='<p class="small" style="margin:0 0 4px">افتح واحد من الأربعة بوكسات، وشوف مين جواه.</p>'+'<div class="dnrow4">'+[0,1,2,3].map(boxHtml).join('')+'</div>'
+;
  }else{
   var c=DN.cands[DN.pick];
   var others=DN.cands.filter(function(x,i){return i!==DN.pick&&x});
   var big=c&&c.b?coachCard(c,true):(c?'<div class="pfcard">'+cardHtml(c,0,false)+'</div>':'');
-  h+='<div class="dnbig">'+big+'</div>';
+  var flipCls='';
+  h+='<div class="dnbig'+flipCls+'">'+big+'</div>';
   if(c&&c.b){
    h+='<p class="dnnote">'+esc(c.n)+' · '+esc(c.c)+' · بيديك <b>+'+c.b+'</b> على تقييم فريقك.</p>';
   }else if(c){
    h+='<p class="dnnote">'+esc(c.n)+' · '+esc(c.p)+' · تقييم <b>'+c.ov+'</b>'+(DN.swapped?' <span style="color:#7ee0a0">(بديل)</span>':'')+'</p>';
   }
   if(others.length){
-   h+='<p class="small" style="margin:10px 0 0">اللي كان في البوكسين التانيين:</p><div class="dnmiss">'
+   h+='<p class="small" style="margin:10px 0 0">اللي كان في التلاتة التانيين:</p><div class="dnmiss">'
     +others.map(function(o){
       var inner=o.b?coachCard(o,false):('<div class="fcard-wrap">'+cardHtml(o,0,true)+'</div>');
       return '<div class="m">'+inner+(o.b?'':'<div class="cap">'+esc(o.n)+' · '+o.ov+'</div>')+'</div>';
